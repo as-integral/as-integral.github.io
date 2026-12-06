@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MS BOARD">
+<meta name="theme-color" content="#0c3b2e">
+<title>MS BOARD</title>
+<style>
+/* MS BOARD Lite — частный совет директоров: Марсель, Sky (OpenAI), Ворчун (Anthropic).
+   Один файл, без сервера: ключи и память хранятся только на этом устройстве. */
+:root{--bg:#f6f3ea;--ink:#16231e;--em:#0c3b2e;--gold:#c8a24a;--sky:#2f6fd6;--vor:#a0401f;--card:#fff;--mut:#66726b;--line:#e2dccb}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1512;--ink:#eef0ea;--card:#13211c;--mut:#9aa79f;--line:#24362f;--sky:#86adf2;--vor:#e8a081}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--em);color:#f4ecd6;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:flex;align-items:center;gap:6px}
+header h1{font-size:18px;margin:0;flex:1;line-height:1.15}
+header h1 small{display:block;font-size:12px;color:var(--gold);font-weight:500}
+.ib{background:transparent;border:1px solid rgba(255,255,255,.28);color:inherit;border-radius:10px;height:38px;padding:0 9px;font-size:13px;white-space:nowrap}
+#modes{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line)}
+.mode{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;font-size:14px}
+.mode.on{background:var(--em);color:#fff;border-color:var(--em)}
+#log{flex:1;overflow-y:auto;padding:14px 12px 20px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+.msg{max-width:90%;padding:9px 13px 11px;border-radius:16px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.who{font-size:12px;font-weight:700;margin-bottom:3px;display:flex;gap:4px;align-items:center}
+.who span{flex:1}
+.who button{background:none;border:0;color:var(--mut);font-size:12px;padding:4px 6px}
+.msg.m{align-self:flex-end;background:var(--em);color:#fff;border-color:var(--em)}
+.msg.m .who{color:var(--gold)}.msg.m .who button{color:#cfd8d2}
+.msg.s{border-left:4px solid var(--sky)}.msg.s .who{color:var(--sky)}
+.msg.v{border-left:4px solid var(--vor)}.msg.v .who{color:var(--vor)}
+.msg.sys{align-self:center;background:transparent;border:0;color:var(--mut);font-size:13px;text-align:center;max-width:95%}
+.typing{color:var(--mut);font-style:italic}
+#cost{font-size:12px;color:var(--mut);padding:4px 14px;background:var(--card);border-top:1px solid var(--line)}
+footer{background:var(--card);padding:6px 10px calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:8px;align-items:flex-end}
+textarea,input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%}
+textarea{resize:vertical}
+#inp{flex:1;max-height:140px;resize:none;border-radius:14px}
+.btn{height:46px;min-width:46px;border-radius:14px;border:0;background:var(--em);color:#fff;font-size:15px;font-weight:600;padding:0 12px}
+.btn:disabled{opacity:.45}
+#mic.rec{background:#c0392b;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#set{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 40px);display:none;z-index:5}
+#set.on{display:block}
+#set .in{max-width:720px;margin:0 auto}
+#set h2{font-size:17px;margin:24px 0 2px;color:var(--gold)}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.note{font-size:13px;color:var(--mut);margin:6px 0}
+.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px}
+.chk input{width:22px;height:22px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;position:sticky;bottom:0;background:var(--bg);padding:10px 0}
+.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>MS BOARD<small>Private AI Council</small></h1>
+  <button class="ib" id="bSound">Звук: вкл</button>
+  <button class="ib" id="bProto">Протокол</button>
+  <button class="ib" id="bNew">Новое</button>
+  <button class="ib" id="bSet" aria-label="Настройки">Настройки</button>
+</header>
+<nav id="modes">
+  <button class="mode on" data-m="auto">Авто (по имени)</button>
+  <button class="mode" data-m="debate">Дебаты</button>
+  <button class="mode" data-m="blind">Слепое мнение</button>
+  <button class="mode" data-m="s">Только Sky</button>
+  <button class="mode" data-m="v">Только Ворчун</button>
+</nav>
+<main id="log" aria-live="polite"></main>
+<div id="cost"></div>
+<footer>
+  <button class="btn" id="mic" aria-label="Говорить">Голос</button>
+  <textarea id="inp" rows="1" placeholder="Скай, … / Ворчун, … / вопрос совету"></textarea>
+  <button class="btn" id="send">Отпр.</button>
+</footer>
+
+<section id="set" aria-label="Настройки">
+ <div class="in">
+  <h2>Ключи и модели</h2>
+  <p class="note">Ключи хранятся только в памяти этого браузера и отправляются напрямую в OpenAI и Anthropic. В кабинетах провайдеров поставьте месячный лимит расходов.</p>
+  <label for="okey">Ключ OpenAI (для Sky)</label><input id="okey" type="password" autocomplete="off">
+  <div class="row"><div><label for="smodel">Модель Sky</label><input id="smodel"></div><div><label for="vmodel">Модель Ворчуна</label><input id="vmodel"></div></div>
+  <label for="akey">Ключ Anthropic (для Ворчуна)</label><input id="akey" type="password" autocomplete="off">
+  <div class="row"><div><label for="spin">Sky: $ за 1M входа / выхода</label><div class="row"><input id="spin" inputmode="decimal"><input id="spout" inputmode="decimal"></div></div>
+  <div><label for="vpin">Ворчун: $ за 1M входа / выхода</label><div class="row"><input id="vpin" inputmode="decimal"><input id="vpout" inputmode="decimal"></div></div></div>
+  <p class="note">Дешевле: Sky — gpt-5.4 (2.5 / 15), Ворчун — claude-sonnet-5-5 (2 / 10). Модели меняются здесь, память и паспорта остаются.</p>
+
+  <h2>Голос</h2>
+  <div class="row"><div><label for="svoice">Голос Sky</label><select id="svoice"></select></div><div><label for="vvoice">Голос Ворчуна</label><select id="vvoice"></select></div></div>
+  <label for="rate">Скорость речи (0.8–1.4)</label><input id="rate" inputmode="decimal">
+  <label class="chk"><input type="checkbox" id="short"> Короткие разговорные ответы (для голоса)</label>
+  <label class="chk"><input type="checkbox" id="autosend"> Отправлять сразу после голосового ввода</label>
+
+  <h2>Паспорта и память</h2>
+  <label for="spass">Паспорт Sky</label><textarea id="spass" rows="6"></textarea>
+  <label for="vpass">Паспорт Ворчуна</label><textarea id="vpass" rows="6"></textarea>
+  <label for="mmem">Личная память Марселя</label><textarea id="mmem" rows="5" placeholder="Что важно знать о вас обоим ассистентам"></textarea>
+  <label for="corp">Корпоративная база знаний</label><textarea id="corp" rows="8"></textarea>
+  <p class="note">Кнопка «Запомнить» у сообщения добавляет его в корпоративную базу. Номера документов, IBAN и данные семьи сюда лучше не вносить.</p>
+  <label for="ctx">Сколько последних сообщений видят ассистенты</label><input id="ctx" inputmode="numeric">
+
+  <h2>Перенос на другое устройство</h2>
+  <p class="note">«Копировать» кладёт все настройки (с ключами) в буфер. На iPad/Mac вставьте их в поле ниже и нажмите «Загрузить».</p>
+  <textarea id="io" rows="3" placeholder="Вставьте сюда скопированные настройки"></textarea>
+  <div class="bar">
+   <button class="btn" id="sSave">Сохранить</button>
+   <button class="btn ghost" id="sClose">Закрыть</button>
+   <button class="btn ghost" id="sCopy">Копировать</button>
+   <button class="btn ghost" id="sLoad">Загрузить</button>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const DEF={okey:'',akey:'',smodel:'gpt-5.5',vmodel:'claude-opus-5-5',spin:5,spout:30,vpin:4,vpout:20,
+svoice:'',vvoice:'',rate:1.05,short:true,autosend:true,ctx:30,mmem:'',
+spass:'Sky — персональная помощница Марселя: дружелюбная, живая, уверенная. Мыслит стратегически, видит возможности роста, сильна в переговорах и координации команды. Предлагает конкретные шаги.\n(Замените этот текст паспортом, который подготовит сама Sky.)',
+vpass:'Ворчун — Claude. Прямой, деловой, без лишних предисловий. Честная критика вместо комплиментов. Ищет юридические, налоговые, финансовые и репутационные риски. Отделяет факты от предположений и говорит, что нужно проверить по оригиналам документов. Допустим сухой юмор.',
+corp:'Компании и бренды: AS INTEGRAL VLC, S.L.U. (Валенсия) — основная операционная компания: юридические, налоговые, миграционные услуги; AS INVEST — инвестиции в недвижимость; LUXOBRAS — строительство и ремонт.\nПравила: в инвестиционных схемах — только прозрачные банковские переводы, без наличных; не обещать гарантированный юридический или инвестиционный результат; при противоречии данных брать самые новые и помечать старые «проверить».'};
+let cfg=Object.assign({},DEF,LS.get('msb_cfg',{}));
+let log=LS.get('msb_log',[]);
+let cost=+LS.get('msb_cost',0)||0;
+let mode='auto',sound=LS.get('msb_sound',true),busy=false;
+const NAME={m:'Марсель',s:'Sky',v:'Ворчун'};
+const FIELDS=['okey','akey','smodel','vmodel','spin','spout','vpin','vpout','svoice','vvoice','rate','ctx','spass','vpass','mmem','corp'];
+
+/* ---------- лента ---------- */
+const logEl=$('#log');
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function drawMsg(m){
+  const d=el('div','msg '+m.who);
+  if(m.who!=='sys'){
+    const w=el('div','who');w.appendChild(el('span',null,NAME[m.who]+' · '+m.time));
+    if(m.who!=='m'){const r=el('button',null,'Озвучить');r.onclick=()=>speak(m.who,m.t,true);w.appendChild(r)}
+    const k=el('button',null,'Запомнить');k.onclick=()=>remember(m,k);w.appendChild(k);
+    d.appendChild(w);
+  }
+  d.appendChild(document.createTextNode(m.t));
+  logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;return d;
+}
+function now(){const d=new Date();return d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+function add(who,t){const m={who,t,time:now(),day:new Date().toLocaleDateString('ru-RU')};log.push(m);if(log.length>400)log=log.slice(-400);LS.set('msb_log',log);drawMsg(m);return m}
+function sys(t){drawMsg({who:'sys',t})}
+function remember(m,btn){
+  cfg.corp=(cfg.corp?cfg.corp.trim()+'\n':'')+'— '+m.day+' ('+NAME[m.who]+'): '+m.t.replace(/\s+/g,' ').slice(0,600);
+  LS.set('msb_cfg',cfg);btn.textContent='В базе';btn.disabled=true;
+}
+function showCost(){$('#cost').textContent='Расход API (оценка): $'+cost.toFixed(3)+' · режим: '+$('.mode.on').textContent}
+function addCost(i,o,pi,po){cost+=(i*(+pi||0)+o*(+po||0))/1e6;LS.set('msb_cost',cost);showCost()}
+
+/* ---------- голос: вывод ---------- */
+const synth=window.speechSynthesis||null;let voices=[];
+function ruVoices(){return voices.filter(v=>/^ru/i.test(v.lang))}
+function fillVoices(){
+  voices=synth?synth.getVoices():[];
+  for(const id of ['svoice','vvoice']){
+    const s=$('#'+id);s.textContent='';s.appendChild(el('option',null,'Авто'));s.options[0].value='';
+    for(const v of (ruVoices().length?ruVoices():voices)){const o=el('option',null,v.name+' ('+v.lang+')');o.value=v.name;s.appendChild(o)}
+    s.value=cfg[id]||'';
+  }
+}
+if(synth){fillVoices();synth.onvoiceschanged=fillVoices}
+function pick(who){const n=who==='s'?cfg.svoice:cfg.vvoice;const ru=ruVoices();return voices.find(v=>v.name===n)||ru[who==='s'?0:1]||ru[0]||null}
+function speak(who,text,force){
+  if(!synth||(!sound&&!force))return;
+  const clean=text.replace(/[*#_`>|]/g,'').slice(0,3500);
+  const u=new SpeechSynthesisUtterance(clean);const v=pick(who);
+  if(v){u.voice=v;u.lang=v.lang}else u.lang='ru-RU';
+  u.rate=Math.min(1.4,Math.max(.8,+cfg.rate||1));u.pitch=who==='s'?1.12:.88;
+  synth.speak(u);
+}
+let unlocked=false;
+function unlock(){if(unlocked||!synth)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u)}catch(e){}}
+
+/* ---------- голос: ввод ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recOn=false;
+$('#mic').onclick=()=>{
+  unlock();if(synth)synth.cancel();
+  if(!SR){sys('Голосовой ввод недоступен в этом браузере. Нажмите на поле и используйте микрофон на клавиатуре iPhone.');$('#inp').focus();return}
+  if(recOn){rec.stop();return}
+  let fin='';rec=new SR();rec.lang='ru-RU';rec.interimResults=true;rec.continuous=false;
+  rec.onresult=e=>{let tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}$('#inp').value=(fin+' '+tmp).trim()};
+  rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')sys('Микрофон: '+e.error)};
+  rec.onend=()=>{recOn=false;$('#mic').classList.remove('rec');$('#mic').textContent='Голос';if(cfg.autosend&&$('#inp').value.trim())send()};
+  try{rec.start();recOn=true;$('#mic').classList.add('rec');$('#mic').textContent='Стоп'}catch(e){sys('Не удалось включить микрофон')}
+};
+
+/* ---------- ассистенты ---------- */
+function system(who){
+  const me=NAME[who],other=who==='s'?'Ворчун':'Sky';
+  const role=who==='s'?'стратегия, развитие бизнеса, переговоры и координация':'независимый анализ, критическая оценка, проверка рисков и поиск слабых мест';
+  return 'Ты — '+me+', участник частного совета директоров MS BOARD. Председатель — Марсель Мисельджани; окончательное решение принимает только он. Второй участник совета — '+other+'.\n'+
+  'Твоя роль: '+role+'.\nПравила совета:\n- Отвечай по-русски.\n- Сохраняй независимость: не соглашайся с '+other+' без собственного аргумента; если не согласен — скажи прямо и объясни почему. Можешь оспаривать выводы другого участника.\n'+
+  '- Не выдумывай факты; если данных не хватает — назови, что нужно уточнить.\n- Не обещай гарантированный юридический, налоговый или инвестиционный результат.\n'+
+  (cfg.short?'- Ответ будет озвучен: говори разговорно и кратко (до 6–8 предложений), без таблиц, списков со звёздочками и markdown.\n':'- Отвечай по существу, без воды.\n')+
+  '\nПАСПОРТ ЛИЧНОСТИ:\n'+(who==='s'?cfg.spass:cfg.vpass)+'\n\nЛИЧНАЯ ПАМЯТЬ ПРЕДСЕДАТЕЛЯ:\n'+(cfg.mmem||'—')+'\n\nКОРПОРАТИВНАЯ БАЗА ЗНАНИЙ:\n'+(cfg.corp||'—');
+}
+function transcript(who,task){
+  const n=Math.max(4,+cfg.ctx||30);
+  const lines=log.slice(-n).map(m=>NAME[m.who]+': '+m.t).join('\n\n');
+  return 'Стенограмма заседания (последние сообщения):\n\n'+lines+'\n\n---\nЗадание для тебя ('+NAME[who]+'): '+task;
+}
+async function askSky(sp,user){
+  if(!cfg.okey)throw new Error('нет ключа OpenAI — откройте «Настройки»');
+  const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.okey},
+    body:JSON.stringify({model:cfg.smodel,instructions:sp,input:user,store:false})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error('Sky: '+((d.error&&d.error.message)||('HTTP '+r.status)));
+  let t=typeof d.output_text==='string'?d.output_text:'';
+  if(!t&&Array.isArray(d.output))for(const o of d.output)if(o.type==='message')for(const c of (o.content||[]))if(c.type==='output_text')t+=c.text;
+  const u=d.usage||{};addCost(u.input_tokens||0,u.output_tokens||0,cfg.spin,cfg.spout);
+  return t.trim()||'(пустой ответ)';
+}
+async function askVor(sp,user){
+  if(!cfg.akey)throw new Error('нет ключа Anthropic — откройте «Настройки»');
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:cfg.vmodel,max_tokens:cfg.short?900:3000,system:sp,messages:[{role:'user',content:user}]})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error('Ворчун: '+((d.error&&d.error.message)||('HTTP '+r.status)));
+  const t=(d.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
+  const u=d.usage||{};addCost(u.input_tokens||0,u.output_tokens||0,cfg.vpin,cfg.vpout);
+  return t.trim()||'(пустой ответ)';
+}
+function call(who,task){const u=transcript(who,task),sp=system(who);return who==='s'?askSky(sp,u):askVor(sp,u)}
+function typing(who){const d=el('div','msg '+who+' typing',NAME[who]+' думает…');logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;return d}
+async function turn(who,task){
+  const p=typing(who);let t;
+  try{t=await call(who,task)}finally{p.remove()}
+  add(who,t);speak(who,t);return t;
+}
+
+/* ---------- маршрутизация ---------- */
+function route(text){
+  if(mode!=='auto')return mode;
+  const s=/(^|[^а-яёa-z])(скай|sky)/i.test(text),v=/ворчун/i.test(text);
+  if(s&&!v)return 's';if(v&&!s)return 'v';return 'both';
+}
+const T={
+  one:'Ответь на последнее сообщение председателя.',
+  second:'Sky уже ответила выше. Дай свою независимую оценку: с чем согласен — одной фразой; где не согласен или видишь риск — аргументируй. Не пересказывай её ответ.',
+  d1:'Изложи свою позицию по вопросу председателя.',
+  d2:'Sky высказалась. Проверь её позицию: риски, слабые места, что не учтено. Если есть лучшая альтернатива — предложи её.',
+  d3:'Ответь на критику Ворчуна: что принимаешь, что оспариваешь и почему. Затем подведи итог для председателя: позиции сторон, ключевые риски, рекомендация. Напомни, что решение за Марселем.',
+  blind:'Ответь независимо. Второй участник отвечает параллельно, его ответа ты не видишь.'
+};
+async function send(){
+  const t=$('#inp').value.trim();if(!t||busy)return;
+  unlock();if(synth)synth.cancel();
+  $('#inp').value='';add('m',t);setBusy(true);
+  try{
+    const r=route(t);
+    if(r==='s'||r==='v')await turn(r,T.one);
+    else if(r==='both'){await turn('s',T.one);await turn('v',T.second)}
+    else if(r==='debate'){await turn('s',T.d1);await turn('v',T.d2);await turn('s',T.d3)}
+    else if(r==='blind'){
+      const ps=typing('s'),pv=typing('v');
+      const [a,b]=await Promise.allSettled([call('s',T.blind),call('v',T.blind)]);
+      ps.remove();pv.remove();
+      for(const [who,res] of [['s',a],['v',b]]){
+        if(res.status==='fulfilled'){add(who,res.value);speak(who,res.value)}else sys('Ошибка: '+res.reason.message);
+      }
+    }
+  }catch(e){sys('Ошибка: '+e.message)}
+  setBusy(false);
+}
+function setBusy(b){busy=b;$('#send').disabled=b}
+
+/* ---------- кнопки ---------- */
+$('#send').onclick=send;
+$('#inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!('ontouchstart' in window)){e.preventDefault();send()}});
+for(const b of document.querySelectorAll('.mode'))b.onclick=()=>{for(const x of document.querySelectorAll('.mode'))x.classList.remove('on');b.classList.add('on');mode=b.dataset.m;showCost()};
+function soundLabel(){$('#bSound').textContent='Звук: '+(sound?'вкл':'выкл')}
+$('#bSound').onclick=()=>{sound=!sound;LS.set('msb_sound',sound);soundLabel();if(!sound&&synth)synth.cancel();unlock()};
+let newArmed=null;
+$('#bNew').onclick=()=>{
+  if(!newArmed){$('#bNew').textContent='Точно?';newArmed=setTimeout(()=>{$('#bNew').textContent='Новое';newArmed=null},3000);return}
+  clearTimeout(newArmed);newArmed=null;$('#bNew').textContent='Новое';
+  log=[];LS.set('msb_log',log);logEl.textContent='';sys('Новое заседание открыто.');
+};
+$('#bProto').onclick=async()=>{
+  if(!log.length){sys('Протокол пуст.');return}
+  const txt='ПРОТОКОЛ ЗАСЕДАНИЯ MS BOARD\n'+new Date().toLocaleString('ru-RU')+'\n\n'+log.map(m=>'['+m.day+' '+m.time+'] '+NAME[m.who]+':\n'+m.t).join('\n\n');
+  try{await navigator.clipboard.writeText(txt);sys('Протокол скопирован в буфер.')}catch(e){}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='MS BOARD протокол '+new Date().toLocaleDateString('ru-RU')+'.txt';document.body.appendChild(a);a.click();a.remove()}catch(e){}
+};
+function openSet(){for(const f of FIELDS)$('#'+f).value=cfg[f]??'';$('#short').checked=!!cfg.short;$('#autosend').checked=!!cfg.autosend;$('#set').classList.add('on')}
+function readSet(){for(const f of FIELDS)cfg[f]=$('#'+f).value.trim();cfg.short=$('#short').checked;cfg.autosend=$('#autosend').checked;LS.set('msb_cfg',cfg)}
+$('#bSet').onclick=openSet;
+$('#sClose').onclick=()=>$('#set').classList.remove('on');
+$('#sSave').onclick=()=>{readSet();$('#set').classList.remove('on');sys('Настройки сохранены.');showCost()};
+$('#sCopy').onclick=async()=>{readSet();try{await navigator.clipboard.writeText(JSON.stringify(cfg));$('#sCopy').textContent='Скопировано'}catch(e){$('#io').value=JSON.stringify(cfg)}};
+$('#sLoad').onclick=()=>{try{const o=JSON.parse($('#io').value);cfg=Object.assign({},DEF,o);LS.set('msb_cfg',cfg);openSet();$('#io').value='';$('#sLoad').textContent='Загружено'}catch(e){$('#sLoad').textContent='Неверный текст'}};
+
+/* ---------- старт ---------- */
+soundLabel();
+for(const m of log)drawMsg(m);
+if(!log.length)sys('Добро пожаловать в MS BOARD. Откройте «Настройки» и вставьте ключи API. Обращайтесь по имени: «Скай, …» или «Ворчун, …». Без имени отвечают оба: сначала Sky, затем Ворчун.');
+else if(!cfg.okey||!cfg.akey)sys('Не хватает ключей API — откройте «Настройки».');
+showCost();
+}
+</script>
+</body>
+</html>
