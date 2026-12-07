@@ -99,6 +99,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
   <label for="rate">Скорость речи (0.8–1.4)</label><input id="rate" inputmode="decimal">
   <label class="chk"><input type="checkbox" id="short"> Короткие разговорные ответы (для голоса)</label>
   <label class="chk"><input type="checkbox" id="autosend"> Отправлять сразу после голосового ввода</label>
+  <label class="chk"><input type="checkbox" id="web"> Поиск в интернете (свежие новости, законы, цены; дороже и медленнее)</label>
 
   <h2>Паспорта и память</h2>
   <label for="spass">Паспорт Sky</label><textarea id="spass" rows="6"></textarea>
@@ -107,6 +108,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
   <label for="corp">Корпоративная база знаний</label><textarea id="corp" rows="8"></textarea>
   <p class="note">Кнопка «Запомнить» у сообщения добавляет его в корпоративную базу. Номера документов, IBAN и данные семьи сюда лучше не вносить.</p>
   <label for="ctx">Сколько последних сообщений видят ассистенты</label><input id="ctx" inputmode="numeric">
+  <label for="rounds">Раундов спора в «Дебатах» (1–4; больше — живее, но дороже)</label><input id="rounds" inputmode="numeric">
 
   <h2>Перенос на другое устройство</h2>
   <p class="note">«Копировать» кладёт все настройки (с ключами) в буфер. На iPad/Mac вставьте их в поле ниже и нажмите «Загрузить».</p>
@@ -126,16 +128,17 @@ const $=s=>document.querySelector(s);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 const DEF={okey:'',akey:'',smodel:'gpt-5.5',vmodel:'claude-opus-5-5',spin:5,spout:30,vpin:4,vpout:20,
-svoice:'',vvoice:'',rate:1.05,short:true,autosend:true,ctx:30,mmem:'',
+svoice:'',vvoice:'',rate:1.05,short:true,autosend:true,ctx:10,rounds:2,web:false,mmem:'',
 spass:'Sky — персональная помощница Марселя: дружелюбная, живая, уверенная. Мыслит стратегически, видит возможности роста, сильна в переговорах и координации команды. Предлагает конкретные шаги.\n(Замените этот текст паспортом, который подготовит сама Sky.)',
 vpass:'Ворчун — Claude. Прямой, деловой, без лишних предисловий. Честная критика вместо комплиментов. Ищет юридические, налоговые, финансовые и репутационные риски. Отделяет факты от предположений и говорит, что нужно проверить по оригиналам документов. Допустим сухой юмор.',
 corp:'Компании и бренды: AS INTEGRAL VLC, S.L.U. (Валенсия) — основная операционная компания: юридические, налоговые, миграционные услуги; AS INVEST — инвестиции в недвижимость; LUXOBRAS — строительство и ремонт.\nПравила: в инвестиционных схемах — только прозрачные банковские переводы, без наличных; не обещать гарантированный юридический или инвестиционный результат; при противоречии данных брать самые новые и помечать старые «проверить».'};
 let cfg=Object.assign({},DEF,LS.get('msb_cfg',{}));
 let log=LS.get('msb_log',[]);
-let cost=+LS.get('msb_cost',0)||0;
+const num=x=>{const v=parseFloat(String(x??'').replace(',','.'));return isFinite(v)?v:0};
+let cost=num(LS.get('msb_cost',0));
 let mode='auto',sound=LS.get('msb_sound',true),busy=false;
 const NAME={m:'Марсель',s:'Sky',v:'Ворчун'};
-const FIELDS=['okey','akey','smodel','vmodel','spin','spout','vpin','vpout','svoice','vvoice','rate','ctx','spass','vpass','mmem','corp'];
+const FIELDS=['okey','akey','smodel','vmodel','spin','spout','vpin','vpout','svoice','vvoice','rate','ctx','rounds','spass','vpass','mmem','corp'];
 
 /* ---------- лента ---------- */
 const logEl=$('#log');
@@ -158,8 +161,8 @@ function remember(m,btn){
   cfg.corp=(cfg.corp?cfg.corp.trim()+'\n':'')+'— '+m.day+' ('+NAME[m.who]+'): '+m.t.replace(/\s+/g,' ').slice(0,600);
   LS.set('msb_cfg',cfg);btn.textContent='В базе';btn.disabled=true;
 }
-function showCost(){$('#cost').textContent='Расход API (оценка): $'+cost.toFixed(3)+' · режим: '+$('.mode.on').textContent}
-function addCost(i,o,pi,po){cost+=(i*(+pi||0)+o*(+po||0))/1e6;LS.set('msb_cost',cost);showCost()}
+function showCost(){$('#cost').textContent='Расход API (оценка): $'+cost.toFixed(3)+' · режим: '+$('.mode.on').textContent+(cfg.web?' · интернет: вкл':'')}
+function addCost(i,o,pi,po){cost+=(i*num(pi)+o*num(po))/1e6;if(!isFinite(cost))cost=0;LS.set('msb_cost',cost);showCost()}
 
 /* ---------- голос: вывод ---------- */
 const synth=window.speechSynthesis||null;let voices=[];
@@ -179,7 +182,7 @@ function speak(who,text,force){
   const clean=text.replace(/[*#_`>|]/g,'').slice(0,3500);
   const u=new SpeechSynthesisUtterance(clean);const v=pick(who);
   if(v){u.voice=v;u.lang=v.lang}else u.lang='ru-RU';
-  u.rate=Math.min(1.4,Math.max(.8,+cfg.rate||1));u.pitch=who==='s'?1.12:.88;
+  u.rate=Math.min(1.4,Math.max(.8,num(cfg.rate)||1));u.pitch=who==='s'?1.12:.88;
   synth.speak(u);
 }
 let unlocked=false;
@@ -204,7 +207,7 @@ function system(who){
   const role=who==='s'?'стратегия, развитие бизнеса, переговоры и координация':'независимый анализ, критическая оценка, проверка рисков и поиск слабых мест';
   return 'Ты — '+me+', участник частного совета директоров MS BOARD. Председатель — Марсель Мисельджани; окончательное решение принимает только он. Второй участник совета — '+other+'.\n'+
   'Твоя роль: '+role+'.\nПравила совета:\n- Отвечай по-русски.\n- Сохраняй независимость: не соглашайся с '+other+' без собственного аргумента; если не согласен — скажи прямо и объясни почему. Можешь оспаривать выводы другого участника.\n'+
-  '- Не выдумывай факты; если данных не хватает — назови, что нужно уточнить.\n- Не обещай гарантированный юридический, налоговый или инвестиционный результат.\n'+
+  '- Не выдумывай факты; если данных не хватает — назови, что нужно уточнить.\n- Не обещай гарантированный юридический, налоговый или инвестиционный результат.\n'+(cfg.web?'- У тебя есть поиск в интернете: для свежих событий, законов, ставок и цен ищи и кратко называй источник.\n':'- Доступа к интернету нет: о свежих событиях предупреждай, что можешь не знать, и укажи дату своих знаний.\n')+
   (cfg.short?'- Ответ будет озвучен: говори разговорно и кратко (до 6–8 предложений), без таблиц, списков со звёздочками и markdown.\n':'- Отвечай по существу, без воды.\n')+
   '\nПАСПОРТ ЛИЧНОСТИ:\n'+(who==='s'?cfg.spass:cfg.vpass)+'\n\nЛИЧНАЯ ПАМЯТЬ ПРЕДСЕДАТЕЛЯ:\n'+(cfg.mmem||'—')+'\n\nКОРПОРАТИВНАЯ БАЗА ЗНАНИЙ:\n'+(cfg.corp||'—');
 }
@@ -216,7 +219,7 @@ function transcript(who,task){
 async function askSky(sp,user){
   if(!cfg.okey)throw new Error('нет ключа OpenAI — откройте «Настройки»');
   const r=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.okey},
-    body:JSON.stringify({model:cfg.smodel,instructions:sp,input:user,store:false})});
+    body:JSON.stringify(Object.assign({model:cfg.smodel,instructions:sp,input:user,store:false},cfg.web?{tools:[{type:'web_search'}]}:{}))});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error('Sky: '+((d.error&&d.error.message)||('HTTP '+r.status)));
   let t=typeof d.output_text==='string'?d.output_text:'';
@@ -227,7 +230,7 @@ async function askSky(sp,user){
 async function askVor(sp,user){
   if(!cfg.akey)throw new Error('нет ключа Anthropic — откройте «Настройки»');
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json',...(/^sk-ant-api/.test(cfg.akey)?{'x-api-key':cfg.akey}:{'Authorization':'Bearer '+cfg.akey}),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:cfg.vmodel,max_tokens:cfg.short?3000:8000,system:sp,messages:[{role:'user',content:user}]})});
+    body:JSON.stringify(Object.assign({model:cfg.vmodel,max_tokens:cfg.short?3000:8000,system:[{type:'text',text:sp,cache_control:{type:'ephemeral'}}],messages:[{role:'user',content:user}]},cfg.web?{tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]}:{}))});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error('Ворчун: '+((d.error&&d.error.message)||('HTTP '+r.status)));
   const t=(d.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
@@ -252,8 +255,9 @@ const T={
   one:'Ответь на последнее сообщение председателя.',
   second:'Sky уже ответила выше. Дай свою независимую оценку: с чем согласен — одной фразой; где не согласен или видишь риск — аргументируй. Не пересказывай её ответ.',
   d1:'Изложи свою позицию по вопросу председателя.',
-  d2:'Sky высказалась. Проверь её позицию: риски, слабые места, что не учтено. Если есть лучшая альтернатива — предложи её.',
-  d3:'Ответь на критику Ворчуна: что принимаешь, что оспариваешь и почему. Затем подведи итог для председателя: позиции сторон, ключевые риски, рекомендация. Напомни, что решение за Марселем.',
+  d2:'Ответь Sky напрямую, обращаясь к ней по имени. Разбери её последнюю реплику: где она права — скажи коротко, где ошибается или что упустила — аргументируй цифрами и рисками. Если есть лучшая альтернатива — предложи. Не повторяй уже сказанное.',
+  dr:'Ответь Ворчуну напрямую, по имени. Что из его критики принимаешь, что оспариваешь и почему; при необходимости скорректируй свой план. Не повторяй уже сказанное.',
+  d3:'Подведи итог дебатов для председателя: 1) в чём вы с Ворчуном согласились; 2) где остались разногласия — честно изложи и его позицию («особое мнение Ворчуна»); 3) ключевые риски; 4) рекомендуемый следующий шаг. Решение за Марселем.',
   blind:'Ответь независимо. Второй участник отвечает параллельно, его ответа ты не видишь.'
 };
 async function send(){
@@ -264,7 +268,7 @@ async function send(){
     const r=route(t);
     if(r==='s'||r==='v')await turn(r,T.one);
     else if(r==='both'){await turn('s',T.one);await turn('v',T.second)}
-    else if(r==='debate'){await turn('s',T.d1);await turn('v',T.d2);await turn('s',T.d3)}
+    else if(r==='debate'){const n=Math.min(4,Math.max(1,Math.round(num(cfg.rounds))||2));await turn('s',T.d1);for(let i=1;i<=n;i++){await turn('v',T.d2);if(i<n)await turn('s',T.dr)}await turn('s',T.d3)}
     else if(r==='blind'){
       const ps=typing('s'),pv=typing('v');
       const [a,b]=await Promise.allSettled([call('s',T.blind),call('v',T.blind)]);
@@ -297,8 +301,8 @@ $('#bProto').onclick=async()=>{
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='MS BOARD протокол '+new Date().toLocaleDateString('ru-RU')+'.txt';document.body.appendChild(a);a.click();a.remove()}catch(e){}
 };
 function keyInfo(){const f=k=>k?('Сохранён: '+k.slice(0,12)+'…'+k.slice(-4)+' ('+k.length+' симв.)'):'Ключ не сохранён';$('#okeyInfo').textContent=f(cfg.okey);$('#akeyInfo').textContent=f(cfg.akey)}
-function openSet(){keyInfo();for(const f of FIELDS)$('#'+f).value=cfg[f]??'';$('#short').checked=!!cfg.short;$('#autosend').checked=!!cfg.autosend;$('#set').classList.add('on')}
-function readSet(){for(const f of FIELDS)cfg[f]=$('#'+f).value.trim();cfg.okey=cfg.okey.replace(/\s+/g,'');cfg.akey=cfg.akey.replace(/\s+/g,'');cfg.short=$('#short').checked;cfg.autosend=$('#autosend').checked;LS.set('msb_cfg',cfg)}
+function openSet(){keyInfo();for(const f of FIELDS)$('#'+f).value=cfg[f]??'';$('#short').checked=!!cfg.short;$('#autosend').checked=!!cfg.autosend;$('#web').checked=!!cfg.web;$('#set').classList.add('on')}
+function readSet(){for(const f of FIELDS)cfg[f]=$('#'+f).value.trim();cfg.okey=cfg.okey.replace(/\s+/g,'');cfg.akey=cfg.akey.replace(/\s+/g,'');cfg.short=$('#short').checked;cfg.autosend=$('#autosend').checked;cfg.web=$('#web').checked;LS.set('msb_cfg',cfg)}
 $('#bSet').onclick=openSet;
 $('#sClose').onclick=()=>$('#set').classList.remove('on');
 $('#sSave').onclick=()=>{readSet();keyInfo();$('#set').classList.remove('on');sys('Настройки сохранены. Ключ Ворчуна: '+(cfg.akey?cfg.akey.slice(0,12)+'…'+cfg.akey.slice(-4):'нет')+' · ключ Sky: '+(cfg.okey?cfg.okey.slice(0,8)+'…'+cfg.okey.slice(-4):'нет'));showCost()};
