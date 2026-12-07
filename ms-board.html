@@ -227,12 +227,12 @@ async function askSky(sp,user){
 async function askVor(sp,user){
   if(!cfg.akey)throw new Error('нет ключа Anthropic — откройте «Настройки»');
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json',...(/^sk-ant-api/.test(cfg.akey)?{'x-api-key':cfg.akey}:{'Authorization':'Bearer '+cfg.akey}),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:cfg.vmodel,max_tokens:cfg.short?900:3000,system:sp,messages:[{role:'user',content:user}]})});
+    body:JSON.stringify({model:cfg.vmodel,max_tokens:cfg.short?3000:8000,system:sp,messages:[{role:'user',content:user}]})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error('Ворчун: '+((d.error&&d.error.message)||('HTTP '+r.status)));
   const t=(d.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n');
   const u=d.usage||{};addCost(u.input_tokens||0,u.output_tokens||0,cfg.vpin,cfg.vpout);
-  return t.trim()||'(пустой ответ)';
+  return t.trim()||('(Ворчун не успел ответить: '+(d.stop_reason||'нет текста')+'. Повторите вопрос или включите длинные ответы.)');
 }
 function call(who,task){const u=transcript(who,task),sp=system(who);return who==='s'?askSky(sp,u):askVor(sp,u)}
 function typing(who){const d=el('div','msg '+who+' typing',NAME[who]+' думает…');logEl.appendChild(d);logEl.scrollTop=logEl.scrollHeight;return d}
