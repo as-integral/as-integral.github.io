@@ -225,7 +225,7 @@ async function askSky(sp,user){
 }
 async function askVor(sp,user){
   if(!cfg.akey)throw new Error('нет ключа Anthropic — откройте «Настройки»');
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','Authorization':'Bearer '+cfg.akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:cfg.vmodel,max_tokens:cfg.short?900:3000,system:sp,messages:[{role:'user',content:user}]})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error('Ворчун: '+((d.error&&d.error.message)||('HTTP '+r.status)));
@@ -296,7 +296,7 @@ $('#bProto').onclick=async()=>{
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='MS BOARD протокол '+new Date().toLocaleDateString('ru-RU')+'.txt';document.body.appendChild(a);a.click();a.remove()}catch(e){}
 };
 function openSet(){for(const f of FIELDS)$('#'+f).value=cfg[f]??'';$('#short').checked=!!cfg.short;$('#autosend').checked=!!cfg.autosend;$('#set').classList.add('on')}
-function readSet(){for(const f of FIELDS)cfg[f]=$('#'+f).value.trim();cfg.short=$('#short').checked;cfg.autosend=$('#autosend').checked;LS.set('msb_cfg',cfg)}
+function readSet(){for(const f of FIELDS)cfg[f]=$('#'+f).value.trim();cfg.okey=cfg.okey.replace(/\s+/g,'');cfg.akey=cfg.akey.replace(/\s+/g,'');cfg.short=$('#short').checked;cfg.autosend=$('#autosend').checked;LS.set('msb_cfg',cfg)}
 $('#bSet').onclick=openSet;
 $('#sClose').onclick=()=>$('#set').classList.remove('on');
 $('#sSave').onclick=()=>{readSet();$('#set').classList.remove('on');sys('Настройки сохранены.');showCost()};
