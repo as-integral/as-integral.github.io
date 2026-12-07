@@ -55,6 +55,7 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px}
 .chk input{width:22px;height:22px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;position:sticky;bottom:0;background:var(--bg);padding:10px 0}
+.key{-webkit-text-security:disc}
 .ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -86,9 +87,9 @@ label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
  <div class="in">
   <h2>Ключи и модели</h2>
   <p class="note">Ключи хранятся только в памяти этого браузера и отправляются напрямую в OpenAI и Anthropic. В кабинетах провайдеров поставьте месячный лимит расходов.</p>
-  <label for="okey">Ключ OpenAI (для Sky)</label><input id="okey" type="password" autocomplete="off">
+  <label for="okey">Ключ OpenAI (для Sky)</label><input id="okey" class="key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" name="msb-k1"><div class="note" id="okeyInfo"></div>
   <div class="row"><div><label for="smodel">Модель Sky</label><input id="smodel"></div><div><label for="vmodel">Модель Ворчуна</label><input id="vmodel"></div></div>
-  <label for="akey">Ключ Anthropic (для Ворчуна)</label><input id="akey" type="password" autocomplete="off">
+  <label for="akey">Ключ Anthropic (для Ворчуна)</label><input id="akey" class="key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" name="msb-k2"><div class="note" id="akeyInfo"></div>
   <div class="row"><div><label for="spin">Sky: $ за 1M входа / выхода</label><div class="row"><input id="spin" inputmode="decimal"><input id="spout" inputmode="decimal"></div></div>
   <div><label for="vpin">Ворчун: $ за 1M входа / выхода</label><div class="row"><input id="vpin" inputmode="decimal"><input id="vpout" inputmode="decimal"></div></div></div>
   <p class="note">Дешевле: Sky — gpt-5.4 (2.5 / 15), Ворчун — claude-sonnet-5-5 (2 / 10). Модели меняются здесь, память и паспорта остаются.</p>
@@ -225,7 +226,7 @@ async function askSky(sp,user){
 }
 async function askVor(sp,user){
   if(!cfg.akey)throw new Error('нет ключа Anthropic — откройте «Настройки»');
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','Authorization':'Bearer '+cfg.akey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json',...(/^sk-ant-api/.test(cfg.akey)?{'x-api-key':cfg.akey}:{'Authorization':'Bearer '+cfg.akey}),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:cfg.vmodel,max_tokens:cfg.short?900:3000,system:sp,messages:[{role:'user',content:user}]})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error('Ворчун: '+((d.error&&d.error.message)||('HTTP '+r.status)));
@@ -295,11 +296,12 @@ $('#bProto').onclick=async()=>{
   try{await navigator.clipboard.writeText(txt);sys('Протокол скопирован в буфер.')}catch(e){}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));a.download='MS BOARD протокол '+new Date().toLocaleDateString('ru-RU')+'.txt';document.body.appendChild(a);a.click();a.remove()}catch(e){}
 };
-function openSet(){for(const f of FIELDS)$('#'+f).value=cfg[f]??'';$('#short').checked=!!cfg.short;$('#autosend').checked=!!cfg.autosend;$('#set').classList.add('on')}
+function keyInfo(){const f=k=>k?('Сохранён: '+k.slice(0,12)+'…'+k.slice(-4)+' ('+k.length+' симв.)'):'Ключ не сохранён';$('#okeyInfo').textContent=f(cfg.okey);$('#akeyInfo').textContent=f(cfg.akey)}
+function openSet(){keyInfo();for(const f of FIELDS)$('#'+f).value=cfg[f]??'';$('#short').checked=!!cfg.short;$('#autosend').checked=!!cfg.autosend;$('#set').classList.add('on')}
 function readSet(){for(const f of FIELDS)cfg[f]=$('#'+f).value.trim();cfg.okey=cfg.okey.replace(/\s+/g,'');cfg.akey=cfg.akey.replace(/\s+/g,'');cfg.short=$('#short').checked;cfg.autosend=$('#autosend').checked;LS.set('msb_cfg',cfg)}
 $('#bSet').onclick=openSet;
 $('#sClose').onclick=()=>$('#set').classList.remove('on');
-$('#sSave').onclick=()=>{readSet();$('#set').classList.remove('on');sys('Настройки сохранены.');showCost()};
+$('#sSave').onclick=()=>{readSet();keyInfo();$('#set').classList.remove('on');sys('Настройки сохранены. Ключ Ворчуна: '+(cfg.akey?cfg.akey.slice(0,12)+'…'+cfg.akey.slice(-4):'нет')+' · ключ Sky: '+(cfg.okey?cfg.okey.slice(0,8)+'…'+cfg.okey.slice(-4):'нет'));showCost()};
 $('#sCopy').onclick=async()=>{readSet();try{await navigator.clipboard.writeText(JSON.stringify(cfg));$('#sCopy').textContent='Скопировано'}catch(e){$('#io').value=JSON.stringify(cfg)}};
 $('#sLoad').onclick=()=>{try{const o=JSON.parse($('#io').value);cfg=Object.assign({},DEF,o);LS.set('msb_cfg',cfg);openSet();$('#io').value='';$('#sLoad').textContent='Загружено'}catch(e){$('#sLoad').textContent='Неверный текст'}};
 
